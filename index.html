@@ -1,468 +1,80 @@
 <!doctype html>
-<html lang="fr">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Europol RP — Centre de commandement</title>
-    <meta
-      name="description"
-      content="Console de roleplay Europol : annonces de la direction, transmissions radio, messages entre agents et accès nominatif par matricule."
-    />
-    <meta name="theme-color" content="#070f12" />
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b1418'/%3E%3Cpath d='M16 6l8 3v7.2c0 5-3.4 8.6-8 9.8-4.6-1.2-8-4.8-8-9.8V9z' fill='%23f2b134'/%3E%3C/svg%3E"
-    />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
-    <script type="module" crossorigin src="./assets/index-DEAKKIsB.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-kB0zIDqu.css">
-  </head>
-  <body>
-    <div id="root"></div>
-  <script data-pplx-inline-edit>
-(function () {
-  if (window === window.top) return;
-
-  const allowedParentOrigins = ["https://www.perplexity.ai","https://perplexity.ai","https://testing.perplexity.ai","https://staging.perplexity.ai","https://*.preview.i.perplexity.ai","http://perplexity.localhost","http://localhost:1420","http://127.0.0.1:1420","http://localhost:3000","http://127.0.0.1:3000","http://localhost:5173","http://127.0.0.1:5173"];
-  const MAX_FONT_BYTES = 500 * 1024;
-  const MAX_TOTAL_FONT_BYTES = 2 * 1024 * 1024;
-  const DEFAULT_LINE_HEIGHT = 16;
-  let scrollForwarding = false;
-  let scrollRaf = 0;
-  let trustedTopOrigin = null;
-
-  // Allow entries like "https://*.preview.i.perplexity.ai" — the wildcard
-  // matches a single DNS label (no dots), so "https://*.foo" cannot stretch
-  // across multiple labels.
-  function matchesAllowedOrigin(origin) {
-    if (!origin) return false;
-    for (const entry of allowedParentOrigins) {
-      if (!entry.includes("*")) {
-        if (entry === origin) return true;
-        continue;
-      }
-      const pattern = new RegExp(
-        "^" +
-          entry.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^.]+") +
-          "$",
-      );
-      if (pattern.test(origin)) return true;
-    }
-    return false;
-  }
-
-  // Trust decision: when the sender is same-origin-visible (event.origin is a
-  // real origin like https://www.perplexity.ai) we trust event.origin directly.
-  // When event.origin is "null" (opaque broker srcdoc), we fall back to the
-  // broker's stamped `parentOrigin` to identify the top window. The fallback
-  // is claim-only — we rely on the browser's native `targetOrigin` enforcement
-  // on the response path (see postToTrustedTop) to ensure replies can't be
-  // delivered to anyone but the actual top window of that claimed origin.
-  function getTrustedParentOrigin(event) {
-    const forwardedParentOrigin =
-      typeof event.data.parentOrigin === "string" ? event.data.parentOrigin : null;
-    const parentOrigin = event.origin === "null" ? forwardedParentOrigin : event.origin;
-    return matchesAllowedOrigin(parentOrigin) ? parentOrigin : null;
-  }
-
-  // All responses go to window.top with targetOrigin = the allowlisted origin.
-  // An attacker that iframes us inside their own null-origin broker can claim
-  // any parentOrigin they like, but the browser will drop the reply whenever
-  // the real top's origin doesn't match — so the screenshot never leaves.
-  function postToTrustedTop(message) {
-    if (!trustedTopOrigin) return;
-    try {
-      window.top.postMessage(message, trustedTopOrigin);
-    } catch (_error) {}
-  }
-
-  const PICK_CAPABILITIES = ["pick"];
-  const PICK_CHAIN_LENGTH = 4;
-  const PICK_MAX_TEXT_CHARS = 120;
-  const PICK_MAX_HTML_CHARS = 300;
-
-  function truncate(value, maxChars) {
-    return value.length > maxChars ? value.slice(0, maxChars - 1) + "…" : value;
-  }
-
-  function isPickableElement(element) {
-    return (
-      element instanceof Element &&
-      element !== document.documentElement &&
-      element !== document.body
-    );
-  }
-
-  function resolvePickTarget(x, y) {
-    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
-    const element = document.elementFromPoint(x, y);
-    return isPickableElement(element) ? element.closest("svg") || element : null;
-  }
-
-  function pickLabel(element) {
-    if (element.id) return element.localName + "#" + element.id;
-    return [element.localName].concat(Array.from(element.classList).slice(0, 2)).join(".");
-  }
-
-  // Only attributes that help find the element in source. data-* values and URL
-  // query strings or fragments can carry tokens.
-  const PICK_ATTRIBUTES = new Set([
-    "id",
-    "class",
-    "name",
-    "type",
-    "role",
-    "alt",
-    "aria-label",
-    "href",
-    "src",
-  ]);
-
-  function pickAttributeValue(attribute) {
-    return attribute.name === "href" || attribute.name === "src"
-      ? attribute.value.split(/[?#]/)[0]
-      : attribute.value;
-  }
-
-  function describePickElement(element) {
-    const chain = [];
-    for (
-      let current = element;
-      isPickableElement(current) && chain.length < PICK_CHAIN_LENGTH;
-      current = current.parentElement
-    ) {
-      chain.unshift(current);
-    }
-    const attributes = Array.from(element.attributes)
-      .filter((attribute) => PICK_ATTRIBUTES.has(attribute.name))
-      .map((attribute) => ` ${attribute.name}="${pickAttributeValue(attribute).replace(/"/g, "&quot;")}"`)
-      .join("");
-    const text = (element.innerText || element.textContent || "").replace(/\s+/g, " ").trim();
-    return {
-      chain: chain.map(pickLabel),
-      html: truncate(`<${element.localName}${attributes}>`, PICK_MAX_HTML_CHARS),
-      text: text ? truncate(text, PICK_MAX_TEXT_CHARS) : undefined,
-    };
-  }
-
-  // Hover asks once per frame, and innerText on a large section forces layout,
-  // so only the rect is re-read while the pointer stays on the same element.
-  // Clicks ask for fresh details since the page may have changed the element.
-  let lastPick = null;
-
-  function describePickTarget(element, fresh) {
-    if (fresh || lastPick?.element !== element) {
-      lastPick = { element, details: describePickElement(element) };
-    }
-    const rect = element.getBoundingClientRect();
-    return {
-      rect: { x: rect.left, y: rect.top, width: rect.width, height: rect.height },
-      ...lastPick.details,
-    };
-  }
-
-  function inlineAll(original, clone) {
-    if (original.nodeType !== 1 || clone.nodeType !== 1) return;
-
-    try {
-      const computedStyle = getComputedStyle(original);
-      // cssText on a computed style is the serialized declaration in modern
-      // Chromium/Safari — a single read beats enumerating ~400 longhand
-      // properties. Firefox returns "" here, so we fall back on empty.
-      const serialized = computedStyle.cssText;
-      if (serialized) {
-        clone.style.cssText = serialized;
-      } else {
-        const parts = new Array(computedStyle.length);
-        for (let index = 0; index < computedStyle.length; index += 1) {
-          const property = computedStyle[index];
-          parts[index] = `${property}:${computedStyle.getPropertyValue(property)};`;
-        }
-        clone.style.cssText = parts.join("");
-      }
-    } catch (_error) {}
-
-    const originalChildren = original.children;
-    const clonedChildren = clone.children;
-    for (
-      let index = 0;
-      index < originalChildren.length && index < clonedChildren.length;
-      index += 1
-    ) {
-      inlineAll(originalChildren[index], clonedChildren[index]);
-    }
-  }
-
-  function extractFontUrl(srcValue) {
-    const matches = [
-      ...srcValue.matchAll(
-        /url\(["']?([^"')]+)["']?\)(?:\s*format\(["']?([^"')]+)["']?\))?/gi,
-      ),
-    ];
-    if (matches.length === 0) return null;
-    const woff2 = matches.find((m) => m[2] && m[2].toLowerCase().includes("woff2"));
-    if (woff2) return woff2[1];
-    const woff = matches.find((m) => m[2] && m[2].toLowerCase().includes("woff"));
-    if (woff) return woff[1];
-    return matches[0][1];
-  }
-
-  // Cache resolved font URL -> data URI across captures. Fonts on a page
-  // essentially never change, and a batch run emits multiple captures back to
-  // back — without this we'd refetch + re-base64 every time.
-  const fontDataUriCache = new Map();
-  const SRC_DECLARATION_RE = /src\s*:\s*[^;}]+/i;
-
-  async function fetchAsDataUri(url) {
-    if (fontDataUriCache.has(url)) return fontDataUriCache.get(url);
-    let dataUri = null;
-    try {
-      const response = await fetch(url, { mode: "cors", credentials: "omit" });
-      if (response.ok) {
-        const blob = await response.blob();
-        if (blob.size <= MAX_FONT_BYTES) {
-          dataUri = await new Promise((resolve) => {
-            const reader = new FileReader();
-            reader.onloadend = () =>
-              resolve(typeof reader.result === "string" ? reader.result : null);
-            reader.onerror = () => resolve(null);
-            reader.readAsDataURL(blob);
-          });
-        }
-      }
-    } catch (_error) {
-      dataUri = null;
-    }
-    fontDataUriCache.set(url, dataUri);
-    return dataUri;
-  }
-
-  function collectFontFaceRuleTexts() {
-    const rules = [];
-    for (const sheet of document.styleSheets) {
-      let cssRules;
-      try {
-        cssRules = sheet.cssRules;
-      } catch (_error) {
-        continue;
-      }
-      if (!cssRules) continue;
-      for (const rule of cssRules) {
-        const cssText = rule.cssText || "";
-        if (cssText.startsWith("@font-face")) rules.push(cssText);
-      }
-    }
-    return rules;
-  }
-
-  async function buildInlinedFontCss() {
-    const ruleTexts = collectFontFaceRuleTexts();
-    if (ruleTexts.length === 0) return null;
-
-    const resolved = ruleTexts.map((cssText) => {
-      if (!SRC_DECLARATION_RE.test(cssText)) return null;
-      const srcMatch = cssText.match(/src\s*:\s*([^;}]+)[;}]/i);
-      if (!srcMatch) return null;
-      const url = extractFontUrl(srcMatch[1]);
-      if (!url) return null;
-      try {
-        return { cssText, url: new URL(url, document.baseURI).href };
-      } catch (_error) {
-        return null;
-      }
-    });
-
-    const dataUris = await Promise.all(
-      resolved.map((entry) => (entry ? fetchAsDataUri(entry.url) : Promise.resolve(null))),
-    );
-
-    const inlined = [];
-    let totalBytes = 0;
-    for (let index = 0; index < resolved.length; index += 1) {
-      const entry = resolved[index];
-      const dataUri = dataUris[index];
-      if (!entry || !dataUri) continue;
-      const approxBytes = dataUri.length * 0.75;
-      if (totalBytes + approxBytes > MAX_TOTAL_FONT_BYTES) break;
-      totalBytes += approxBytes;
-      inlined.push(entry.cssText.replace(SRC_DECLARATION_RE, `src: url("${dataUri}")`));
-    }
-    return inlined.length > 0 ? inlined.join("\n") : null;
-  }
-
-  function stripExternal(clone) {
-    const images = clone.querySelectorAll("img");
-    for (let index = 0; index < images.length; index += 1) {
-      const src = images[index].getAttribute("src");
-      if (src && !src.startsWith("data:")) images[index].removeAttribute("src");
-    }
-
-    const elements = clone.querySelectorAll("*");
-    for (let index = 0; index < elements.length; index += 1) {
-      const style = elements[index].style.cssText;
-      if (style && style.includes("url(")) {
-        elements[index].style.cssText = style.replace(
-          /url\(["']?(?!data:)[^)"']*["']?\)/gi,
-          "none",
-        );
-      }
-    }
-  }
-
-  function emitScroll() {
-    scrollRaf = 0;
-    if (!scrollForwarding) return;
-    postToTrustedTop({
-      type: "INLINE_EDIT_SCROLL",
-      scrollX: window.scrollX,
-      scrollY: window.scrollY,
-      capabilities: PICK_CAPABILITIES,
-    });
-  }
-
-  window.addEventListener(
-    "scroll",
-    function () {
-      if (!scrollForwarding || scrollRaf) return;
-      scrollRaf = requestAnimationFrame(emitScroll);
-    },
-    { passive: true, capture: true },
-  );
-
-  async function handleCaptureRequest(event) {
-    const requestId = event.data.requestId;
-    const scrollX = window.scrollX;
-    const scrollY = window.scrollY;
-    const width = window.innerWidth;
-    const height = window.innerHeight;
-
-    function postResult(dataUrl) {
-      postToTrustedTop({
-        type: "INLINE_EDIT_SCREENSHOT_RESULT",
-        requestId,
-        dataUrl,
-        scrollX,
-        scrollY,
-      });
-    }
-
-    try {
-      // Wait for any pending web fonts to resolve so both inline metrics and
-      // the @font-face inlining below see the same loaded faces.
-      if (document.fonts && document.fonts.ready) {
-        try {
-          await document.fonts.ready;
-        } catch (_error) {}
-      }
-
-      const clone = document.documentElement.cloneNode(true);
-      inlineAll(document.documentElement, clone);
-
-      const removedNodes = clone.querySelectorAll("script,link[rel=\"stylesheet\"],style");
-      for (let index = 0; index < removedNodes.length; index += 1) {
-        removedNodes[index].remove();
-      }
-
-      stripExternal(clone);
-
-      // Re-embed web fonts as data-URI @font-face rules so the SVG rasterizer
-      // can resolve them — external font URLs aren't fetched during
-      // foreignObject rendering, which would otherwise force a fallback face
-      // and change text metrics.
-      const inlinedFontCss = await buildInlinedFontCss();
-      if (inlinedFontCss) {
-        const styleEl = document.createElement("style");
-        styleEl.textContent = inlinedFontCss;
-        const head = clone.querySelector("head");
-        if (head) head.appendChild(styleEl);
-        else clone.insertBefore(styleEl, clone.firstChild);
-      }
-
-      const html = new XMLSerializer().serializeToString(clone);
-      const svg =
-        `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">` +
-        '<foreignObject width="100%" height="100%">' +
-        `<div xmlns="http://www.w3.org/1999/xhtml" style="width:${width}px;height:${height}px;overflow:hidden">` +
-        `<div style="position:relative;left:-${scrollX}px;top:-${scrollY}px">` +
-        html +
-        "</div></div></foreignObject></svg>";
-      const svgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-      const image = new Image();
-      image.onload = function () {
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        canvas.getContext("2d").drawImage(image, 0, 0);
-        postResult(canvas.toDataURL("image/png"));
-      };
-      image.onerror = function () {
-        postResult(null);
-      };
-      image.src = svgUrl;
-    } catch (_error) {
-      postResult(null);
-    }
-  }
-
-  window.addEventListener("message", function (event) {
-    if (!event.data) return;
-    // Only accept messages from the direct parent frame. Blocks sibling /
-    // unrelated-window postMessage senders that could otherwise reach us.
-    if (event.source !== window.parent) return;
-
-    const trustedParentOrigin = getTrustedParentOrigin(event);
-    if (!trustedParentOrigin) return;
-    trustedTopOrigin = trustedParentOrigin;
-
-    if (event.data.type === "INLINE_EDIT_PICK") {
-      const element = resolvePickTarget(event.data.x, event.data.y);
-      postToTrustedTop({
-        type: "INLINE_EDIT_PICK_RESULT",
-        seq: event.data.seq,
-        target: element ? describePickTarget(element, event.data.fresh === true) : null,
-      });
-      return;
-    }
-
-    if (event.data.type === "INLINE_EDIT_SCROLL_START") {
-      scrollForwarding = true;
-      emitScroll();
-      return;
-    }
-
-    if (event.data.type === "INLINE_EDIT_SCROLL_STOP") {
-      scrollForwarding = false;
-      if (scrollRaf) cancelAnimationFrame(scrollRaf);
-      scrollRaf = 0;
-      return;
-    }
-
-    if (event.data.type === "INLINE_EDIT_SCROLL_BY") {
-      const { deltaX, deltaY, deltaMode } = event.data;
-      if (!scrollForwarding || !Number.isFinite(deltaX) || !Number.isFinite(deltaY)) return;
-      if (deltaMode !== 0 && deltaMode !== 1 && deltaMode !== 2) return;
-      const lineHeight =
-        parseFloat(getComputedStyle(document.documentElement).lineHeight) || DEFAULT_LINE_HEIGHT;
-      const scaleX = deltaMode === 1 ? lineHeight : deltaMode === 2 ? window.innerWidth : 1;
-      const scaleY = deltaMode === 1 ? lineHeight : deltaMode === 2 ? window.innerHeight : 1;
-      // The selection overlay receives the wheel event instead of this iframe.
-      // Instant scrolling preserves trackpad deltas even on smooth-scroll sites.
-      window.scrollBy({ left: deltaX * scaleX, top: deltaY * scaleY, behavior: "instant" });
-      emitScroll();
-      return;
-    }
-
-    if (event.data.type !== "INLINE_EDIT_CAPTURE_REQUEST") return;
-
-    handleCaptureRequest(event);
-  });
-})();
-
-
-</script></body>
-</html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Europol RP — Centre de commandement</title>
+<meta name="description" content="Console de roleplay Europol : annonces, radio, messages et accès par matricule.">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#070f12;--card:#0c1620;--bd:#1f2a3d;--fg:#f4f0e8;--mu:#8e9bb0;--pr:#f2b134;--ok:#3fb67a;--rd:#e5484d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px 'IBM Plex Sans',system-ui,sans-serif}
+.mono{font-family:'IBM Plex Mono',monospace}.card{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:16px;margin-bottom:14px}
+input,select,textarea,button{font:inherit;color:var(--fg);background:#0a121b;border:1px solid var(--bd);border-radius:6px;padding:10px;width:100%;margin:4px 0 10px}
+button{background:var(--pr);color:#111;font-weight:600;cursor:pointer;width:auto;padding:10px 18px;border:0;text-transform:uppercase;letter-spacing:.08em;font-size:12px}
+button.g{background:transparent;color:var(--mu);border:1px solid var(--bd)}label{font-size:12px;color:var(--mu);text-transform:uppercase;letter-spacing:.1em}
+#login{max-width:380px;margin:8vh auto;padding:16px}#login img{width:110px;display:block;margin:0 auto 14px;border-radius:8px}.lg{height:30px;border-radius:5px;vertical-align:middle}footer{border-top:1px solid var(--bd);padding:14px 16px;text-align:center;font-size:12px;color:var(--mu)}footer b{color:var(--pr)}
+h1,h2{font-family:'IBM Plex Mono',monospace;margin:0 0 10px}h1{font-size:18px;text-align:center}h2{font-size:15px;color:var(--pr);text-transform:uppercase;letter-spacing:.1em}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--bd);flex-wrap:wrap}header b{color:var(--pr)}header span{flex:1;color:var(--mu);font-size:13px}
+nav{display:flex;gap:6px;padding:10px 16px;overflow-x:auto}nav button{background:transparent;color:var(--mu);border:1px solid var(--bd)}nav button.on{background:var(--pr);color:#111;border-color:var(--pr)}
+main{max-width:860px;margin:0 auto;padding:6px 16px 40px}.err{color:var(--rd);font-size:13px;min-height:18px}.okm{color:var(--ok);font-size:13px}
+.al{padding:8px 16px;text-align:center;font-weight:600;font-size:13px;letter-spacing:.1em;text-transform:uppercase}.a0{background:#12301f;color:var(--ok)}.a1{background:#3a2d0b;color:var(--pr)}.a2{background:#3b1215;color:var(--rd)}
+.m{font-size:12px;color:var(--mu)}.row{display:flex;justify-content:space-between;gap:10px;align-items:center}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.p{border-left:3px solid var(--pr);padding-left:10px}.u{border-left-color:var(--rd)}img.map{width:100%;border-radius:8px;border:1px solid var(--bd)}
+</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.min.js"></script></head><body><div id="app"></div>
+<script>
+const URL_="https://znsyougrytqczfilsjjt.supabase.co",KEY="sb_publishable_D6uzNPRs4xGqeOCN-6hPug_effJzy3z";
+const SB=supabase.createClient(URL_,KEY),SB2=supabase.createClient(URL_,KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+const GR=["Directeur","Directeur adjoint","Chef d'unité","Officier de liaison","Analyste","Agent"];
+const ST=[["Disponible","#3fb67a"],["En patrouille","#f2b134"],["En recherche","#5aa9ff"],["Indisponible","#e5484d"]];
+const AL=[["Normal","Aucune alerte active sur le réseau.",0],["Vigilance","Vigilance renforcée sur le réseau.",1],["Crise","Crise en cours : toutes les unités en alerte.",2]];
+let me=null,users=[],P={ann:[],msg:[],radio:[],wanted:[]},alertLvl=0,setup=false,pending=false,tab="Annonces",err="",ok="",busy=true,sub=false;
+const em=m=>m.trim().toLowerCase()+"@europol-rp.com";
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dt=t=>new Date(t).toLocaleString("fr-FR",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
+const dir=()=>me&&me.approved&&(me.grade==="Directeur"||me.grade==="Directeur adjoint");
+const $=id=>document.getElementById(id);
+async function boot(){busy=true;render();const{data:{session}}=await SB.auth.getSession();
+ if(!session){me=null;setup=(await SB.rpc("needs_setup")).data===true;busy=false;return render()}
+ const{data:p}=await SB.from("profiles").select("*").eq("id",session.user.id).maybeSingle();
+ me=p;pending=!p||!p.approved;if(!pending){await fetchAll();if(!sub){sub=true;let t;SB.channel("rt").on("postgres_changes",{event:"*",schema:"public"},()=>{clearTimeout(t);t=setTimeout(fetchAll,300)}).subscribe()}}
+ busy=false;render()}
+async function fetchAll(){const[u,p,s]=await Promise.all([SB.from("profiles").select("*").order("mat"),SB.from("posts").select("*").order("created_at",{ascending:false}).limit(300),SB.from("site").select("alert").eq("id",1).maybeSingle()]);
+ users=u.data||[];me=users.find(x=>x.id===me.id)||me;P={ann:[],msg:[],radio:[],wanted:[]};(p.data||[]).forEach(x=>P[x.kind]&&P[x.kind].push(x));alertLvl=s.data?s.data.alert:0;render()}
+async function login(){err="";const{error}=await SB.auth.signInWithPassword({email:em($("m").value),password:$("p").value});
+ if(error){err="Matricule ou mot de passe incorrect.";return render()}boot()}
+async function doSetup(){err="";const n=$("sn").value.trim(),m=$("sm").value.trim(),pw=$("sp").value;
+ if(!n||m.length<3||pw.length<6){err="Nom, matricule (3 car. min.) et mot de passe (6 car. min.) requis.";return render()}
+ const{data,error}=await SB.auth.signUp({email:em(m),password:pw,options:{data:{name:n}}});
+ if(error||!data.session){err=error?error.message:"Désactivez « Confirm email » dans Supabase (Authentication → Providers → Email).";return render()}boot()}
+async function logout(){await SB.auth.signOut();sub=false;boot()}
+async function post(kind,fields){const o={kind,by_name:me.name};for(const f of fields){const v=$(f).value.trim();if(!v)return;o[f]=v}
+ const{error}=await SB.from("posts").insert(o);if(error)alert(error.message);else fetchAll()}
+async function rm(id){await SB.from("posts").delete().eq("id",id);fetchAll()}
+async function setSt(v){await SB.rpc("set_status",{s:v});fetchAll()}
+async function setAlert(i){await SB.from("site").update({alert:+i}).eq("id",1);fetchAll()}
+async function createUser(){ok="";err="";const n=$("nn").value.trim(),m=$("nm").value.trim().toUpperCase(),pw=$("np").value;
+ if(!n||!/^[A-Z0-9-]{3,12}$/.test(m))err="Nom requis et matricule de 3 à 12 caractères (lettres, chiffres, tiret).";
+ else if(pw.length<6)err="6 caractères minimum pour le mot de passe.";
+ else if(users.some(u=>u.mat===m))err="Ce matricule existe déjà.";
+ if(err)return render();
+ const{error}=await SB2.auth.signUp({email:em(m),password:pw,options:{data:{name:n}}});
+ if(error){err=error.message;return render()}
+ const r=await SB.from("profiles").update({grade:$("ng").value,approved:true}).eq("mat",m);
+ if(r.error)err=r.error.message;else ok=`Accès créé pour ${n} (#${m}). Transmettez le mot de passe à l'agent.`;
+ await fetchAll()}
+async function toggle(id,v){await SB.from("profiles").update({approved:v}).eq("id",id);fetchAll()}
+const feed=(l,empty,cls)=>P[l].length?P[l].map(x=>`<div class="card ${cls||""}"><div class="row"><b>${esc(x.title||x.by_name)}</b>${dir()&&l!=="msg"?`<button class="g" onclick="rm(${x.id})">Suppr.</button>`:""}</div><div>${esc(x.text||x.zone||"")}</div><div class="m">${esc(x.by_name)} · ${dt(x.created_at)}${x.zone&&x.text?" · "+esc(x.zone):""}</div></div>`).join(""):`<p class="m">${empty}</p>`;
+const live=()=>users.filter(u=>u.approved);
+const T={
+Annonces:()=>`<h2>Annonces de la direction</h2>${dir()?`<div class="card"><label>Titre</label><input id="title"><label>Message</label><textarea id="text" rows="3"></textarea><button onclick="post('ann',['title','text'])">Diffuser</button></div>`:""}${feed("ann","Aucune annonce.","p")}`,
+Messages:()=>`<h2>Canal général</h2><div class="card"><label>Message</label><textarea id="text" rows="2"></textarea><button onclick="post('msg',['text'])">Envoyer</button></div>${feed("msg","Aucun message.")}`,
+Radio:()=>`<h2>Radio — journal des transmissions</h2><div class="card"><label>Localisation</label><input id="zone" placeholder="Port, Stade, Base militaire…"><label>Transmission</label><textarea id="text" rows="2"></textarea><button onclick="post('radio',['zone','text'])">Transmettre</button></div>${feed("radio","Aucune transmission.")}`,
+Wanted:()=>`<h2>Avis de recherche</h2>${dir()?`<div class="card"><label>Nom / alias</label><input id="title"><label>Dernière zone connue</label><input id="zone"><label>Détails</label><textarea id="text" rows="2"></textarea><button onclick="post('wanted',['title','zone','text'])">Publier</button></div>`:""}${feed("wanted","Aucun avis de recherche.","p u")}`,
+Unités:()=>`<h2>Unités</h2><div class="card"><label>Ma disponibilité</label><select onchange="setSt(this.value)">${ST.map(s=>`<option ${s[0]===me.status?"selected":""}>${s[0]}</option>`).join("")}</select></div>${live().map(u=>{const c=(ST.find(s=>s[0]===u.status)||ST[0])[1];return`<div class="card row"><div><b>${esc(u.name)}</b><div class="m mono">#${esc(u.mat)} · ${esc(u.grade)}</div></div><span><span class="dot" style="background:${c}"></span>${esc(u.status)}</span></div>`}).join("")}`,
+Carte:()=>`<h2>Carte opérationnelle</h2><img class="map" src="./assets/world-map-CdxKhpD7.png" alt="Carte">`,
+Accès:()=>`<h2>Créer un accès agent</h2><div class="card"><label>Nom et prénom</label><input id="nn"><label>Matricule</label><input id="nm" class="mono" placeholder="2049"><label>Grade</label><select id="ng">${GR.slice(1).map((g,i,a)=>`<option ${i===a.length-1?"selected":""}>${g}</option>`).join("")}</select><label>Mot de passe</label><input id="np" type="text"><button onclick="createUser()">Créer l'accès</button><div class="err">${esc(err)}</div><div class="okm">${esc(ok)}</div></div><h2>Comptes</h2>${users.map(u=>`<div class="card row"><div><b>${esc(u.name)}</b><div class="m mono">#${esc(u.mat)} · ${esc(u.grade)}${u.approved?"":" · désactivé"}</div></div>${u.id===me.id?"":`<button class="g" onclick="toggle('${u.id}',${!u.approved})">${u.approved?"Désactiver":"Réactiver"}</button>`}</div>`).join("")}`};
+function render(){const a=$("app");
+ if(busy){a.innerHTML=`<div id="login" class="card"><p class="m mono" style="text-align:center">Synchronisation du réseau…</p></div>`;return}
+ if(!me||pending){a.innerHTML=`<div id="login" class="card"><img src="./assets/europol-mark-white-DJzKQ3yM.png" alt=""><h1>Centre de commandement</h1><p class="m" style="text-align:center">Réseau interne — roleplay uniquement</p>${pending&&me!==undefined&&me!==null||pending?`<p class="err">Compte inactif ou introuvable. Contactez la direction.</p><button class="g" onclick="logout()">Retour</button>`:setup?`<h2>Première installation</h2><p class="m">Créez le compte du Directeur.</p><label>Nom et prénom</label><input id="sn"><label>Matricule</label><input id="sm" class="mono" placeholder="0001"><label>Mot de passe</label><input id="sp" type="password"><div class="err">${esc(err)}</div><button onclick="doSetup()">Créer la direction</button>`:`<label>Matricule</label><input id="m" class="mono" autocomplete="username" onkeydown="event.key=='Enter'&&login()"><label>Mot de passe</label><input id="p" type="password" autocomplete="current-password" onkeydown="event.key=='Enter'&&login()"><div class="err">${esc(err)}</div><button onclick="login()">Connexion</button>`}<p class="m" style="margin-top:16px"><b style="color:var(--pr)">Jeu de rôle fictif</b> — ce site n'est pas le vrai Europol et n'a aucun lien avec lui ni avec l'Union européenne. Logo utilisé uniquement dans le cadre du jeu.</p></div>`;return}
+ const tabs=["Annonces","Messages","Radio","Wanted","Unités","Carte"].concat(dir()?["Accès"]:[]);if(!tabs.includes(tab))tab="Annonces";const al=AL[alertLvl]||AL[0];
+ a.innerHTML=`<div class="al a${al[2]}">Alerte : ${al[0]} — ${al[1]}</div><header><img class="lg" src="./assets/europol-mark-white-DJzKQ3yM.png" alt=""><b class="mono">EUROPOL RP</b><span>${esc(me.name)} · #${esc(me.mat)} · ${esc(me.grade)}</span>${dir()?`<select style="width:auto;margin:0" onchange="setAlert(this.value)">${AL.map((x,i)=>`<option value="${i}" ${i==alertLvl?"selected":""}>${x[0]}</option>`).join("")}</select>`:""}<button class="g" onclick="logout()">Déconnexion</button></header><nav>${tabs.map(t=>`<button class="${t===tab?"on":""}" onclick="tab='${t}';err='';ok='';render()">${t}</button>`).join("")}</nav><main>${T[tab]()}</main><footer><b>Serveur de roleplay</b> — Ce site est un jeu fictif. Il n'a <b>aucun lien</b> avec le vrai Europol, ni avec l'Union européenne, ni avec aucune force de police réelle. Logo utilisé uniquement dans le cadre du jeu.</footer>`}
+boot();
+</script></body></html>
