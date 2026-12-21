@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Europol RP — Centre de commandement</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#05090f"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Europol RP"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="icons/icon-192.png"><title>Europol RP — Centre de commandement</title>
 <meta name="description" content="Console de roleplay Europol : annonces, radio, messages et accès par matricule.">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@700&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -102,5 +102,7 @@ function render(){const a=$("app");
 <div class="lay"><div>${secAlert()}${secAnn()}${secMap()}${secRadio()}${secWanted()}${dir()?secAcc():""}</div><div class="side">${side()}</div></div>
 <footer><b>Serveur de roleplay</b> — Ce site est un jeu fictif. Il n'a <b>aucun lien</b> avec le vrai Europol, ni avec l'Union européenne, ni avec aucune force de police réelle. Logo utilisé uniquement dans le cadre du jeu.</footer>`;fill(keep);const c=$("chat");if(c)c.scrollTop=st===null?c.scrollHeight:(st+c.clientHeight>=c.scrollHeight-40?c.scrollHeight:st)}
 function fill(k){for(const id in k){const e=$(id);if(e&&e.value!==k[id]&&id!=="wsr")e.value=k[id]}const f=document.activeElement&&0}
+if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+let ip=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();ip=e;const b=document.createElement("button");b.className="pr";b.textContent="📲 Installer l'application";b.style.cssText="position:fixed;right:16px;bottom:16px;z-index:50;padding:12px 16px;box-shadow:0 6px 24px #000a";b.onclick=async()=>{b.remove();ip.prompt();ip=null};document.body.appendChild(b)});
 boot();setInterval(()=>{const t=new Date().toLocaleTimeString("fr-FR");["clk","clk2"].forEach(i=>{const c=$(i);if(c)c.textContent=t})},1000);
 </script></body></html>
