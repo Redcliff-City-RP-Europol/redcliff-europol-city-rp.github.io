@@ -1,7 +1,7 @@
 {
   "name": "NOOSE RP — Centre de commandement",
-  "short_name": "NOOSE RP",
-  "description": "Console de roleplay : annonces, radio, messages et accès par matricule. Univers fictif de roleplay, non affilié à Rockstar Games.",
+  "short_name": "NOOSE",
+  "description": "Console de commande : annonces, radio, messages et accès par matricule.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
