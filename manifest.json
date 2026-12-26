@@ -1,5 +1,5 @@
 {
-  "name": "NOOSE RP — Centre de commandement",
+  "name": "NOOSE RP - Centre de commandement",
   "short_name": "NOOSE",
   "description": "Console de commande : annonces, radio, messages et accès par matricule.",
   "start_url": "./index.html",
