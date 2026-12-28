@@ -39,6 +39,10 @@ footer{padding:16px 24px;text-align:center;font-size:12px;color:var(--mu);border
 #hero>div:first-child{position:relative;z-index:0;overflow:hidden}
 #hero>div:first-child::before{content:"";position:absolute;z-index:-1;right:-70px;top:50%;width:420px;height:420px;transform:translateY(-50%);background:url(./assets/noose-logo.png) center/contain no-repeat;opacity:.07}
 #hero h1{letter-spacing:.01em}
+#cd{position:fixed;left:12px;bottom:8px;z-index:60;font:500 13px 'IBM Plex Mono',monospace;letter-spacing:.22em;color:#16264a;opacity:.4;padding:12px 14px;user-select:none;-webkit-user-select:none;transition:color .6s,opacity .6s,text-shadow .6s,transform .6s}
+#cd small{display:block;font-size:9px;letter-spacing:.32em;margin-top:3px;opacity:.8}
+#cd.on{color:var(--pr);opacity:1;transform:scale(1.12);transform-origin:left bottom;text-shadow:0 0 16px #e0b23a99}
+#cd.end{animation:pl 1s infinite}
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.min.js"></script></head><body><div id="app"></div>
 <script>
 const URL_="https://znsyougrytqczfilsjjt.supabase.co",KEY="sb_publishable_D6uzNPRs4xGqeOCN-6hPug_effJzy3z";
@@ -524,5 +528,15 @@ function setLang(v){LANG=v;localStorage.setItem("erp_lang",v);build();render()}
 const langSel=()=>`<select translate="no" style="width:auto;padding:6px 8px" title="Language" onchange="setLang(this.value)">${[["en","English"],["fr","Français"],["es","Español"],["pt","Português"],["de","Deutsch"],["it","Italiano"]].map(l=>`<option value="${l[0]}" ${LANG==l[0]?"selected":""}>${l[1]}</option>`).join("")}</select>`;
 const _al=window.alert.bind(window);window.alert=m=>_al(tr(String(m)));
 build();
+
+(function(){const T=new Date("2027-01-01T00:00:00+01:00").getTime(),el=document.createElement("div");el.id="cd";el.setAttribute("translate","no");el.innerHTML='<span id="cdt">--</span><small>01/01/2027 · 00:00</small>';document.body.appendChild(el);
+ let au=null,near=false,tpend=false;const p2=n=>String(n).padStart(2,"0");
+ function tick(){const d=Math.max(0,T-Date.now()),s=Math.floor(d/1e3);$("cdt").textContent=p2(Math.floor(s/86400))+" : "+p2(Math.floor(s%86400/3600))+" : "+p2(Math.floor(s%3600/60))+" : "+p2(s%60);el.classList.toggle("end",d===0)}
+ function play(){if(!beepOn)return;if(au&&!au.ended&&!au.paused)return;au=au||new Audio("./assets/teaser.mp3");au.currentTime=0;au.play().then(()=>{tpend=false}).catch(()=>{tpend=true})}
+ function setNear(v){if(v===near)return;near=v;el.classList.toggle("on",v);if(v)play()}
+ addEventListener("mousemove",e=>{const r=el.getBoundingClientRect(),dx=Math.max(r.left-e.clientX,0,e.clientX-r.right),dy=Math.max(r.top-e.clientY,0,e.clientY-r.bottom);setNear(Math.hypot(dx,dy)<130)});
+ document.addEventListener("mouseleave",()=>setNear(false));
+ addEventListener("pointerdown",e=>{if(tpend&&near)play();if(e.pointerType==="touch"&&el.contains(e.target)){el.classList.add("on");play();setTimeout(()=>el.classList.remove("on"),6000)}});
+ tick();setInterval(tick,1000)})();
 boot();setInterval(()=>{const t=new Date().toLocaleTimeString(LOC());["clk","clk2"].forEach(i=>{const c=$(i);if(c)c.textContent=t});document.querySelectorAll(".tm").forEach(e=>e.textContent=el(e.dataset.t))},1000);
 </script></body></html>
